@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Видео с размытым фоном</title>
+<meta name="claude:search" content="Видеоредактор для телефона с двумя кнопками: соотношение сторон и размытие фона. Кнопка соотношения сторон сразу ставит 9:16: видео уменьшается целиком, без обрезки, вокруг появляется размытый фон для Shorts, Reels и TikTok. Есть другие форматы и четыре силы размытия. Человек рендерит MP4 и сохраняет его в галерею. Тёмный интерфейс в духе CapCut. Video aspect ratio and background blur editor.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#121212">
+<meta name="description" content="Превращает обычное видео в вертикальное 9:16 с размытым фоном для Shorts, Reels и TikTok. Бесплатно, прямо в браузере, видео никуда не отправляется.">
+<meta property="og:title" content="Видео с размытым фоном">
+<meta property="og:description" content="Обычное видео в формат 9:16 без обрезки. Бесплатно и прямо в браузере.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121212'/%3E%3Crect x='9' y='4' width='14' height='24' rx='2' fill='%23b5677f'/%3E%3Crect x='9' y='11' width='14' height='10' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:dark;--bg:#121212;--panel:#262626;--tile:#38393b;--line:#3b3b3b;--ink:#f2f2f2;--soft:#d1d1d1;--dim:#97979c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;touch-action:manipulation}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Segoe UI",sans-serif;overflow:hidden;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:3px}
+svg{display:block;flex:none}
+#app{height:100%;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+
+/* верх */
+header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px;padding:0 16px}
+h1{margin:0;font-size:16px;font-weight:600}
+#replace{height:44px;display:flex;align-items:center;gap:8px;color:var(--soft)}
+#size{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+.pill{min-height:44px;padding:0 22px;border-radius:22px;background:#fff;color:#111;font-weight:600}
+.pill:active{background:#d8d8d8}
+header .pill{min-height:36px;padding:0 18px;font-size:15px;position:relative}
+header .pill::after{content:"";position:absolute;inset:-4px}
+
+/* кадр */
+#stage{flex:1;min-height:0;position:relative;display:grid;place-items:center;margin:0 16px}
+#view{display:block;background:#000;border-radius:2px}
+#stage.drop{outline:2px dashed #fff;outline-offset:-2px;border-radius:12px}
+#clip{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+
+#empty{flex:none;padding:16px 16px 20px;text-align:center}
+#empty .pill{width:min(100%,340px);min-height:52px;border-radius:26px;font-size:17px}
+#empty p{margin:12px auto 0;max-width:340px;font-size:13px;color:var(--dim)}
+#transport{flex:none;display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;width:100%;max-width:680px;margin:0 auto}
+#play{width:44px;height:44px;display:grid;place-items:center;margin-left:-10px}
+#time{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{flex:1;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;--p:0%}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,#fff var(--p),#4a4a4a var(--p))}
+input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:linear-gradient(to right,#fff var(--p),#4a4a4a var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6.5px;border-radius:50%;background:#fff}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff}
+
+/* низ: две кнопки и их панели */
+#tools{flex:none;display:flex;justify-content:center;gap:28px;background:#1c1c1c;padding:12px 16px 14px}
+#tools button{width:104px;min-height:64px;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:13px;line-height:1.2;color:var(--soft)}
+#tools button:active{opacity:.6}
+.panel{flex:none;background:var(--panel);animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:.4}}
+.row{display:flex;align-items:flex-end;gap:13px;overflow-x:auto;padding:16px 16px 12px;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.row>:first-child{margin-left:auto}.row>:last-child{margin-right:auto}
+.opt{flex:none;display:flex;flex-direction:column;align-items:center;gap:9px;min-width:40px;font-size:12.5px;line-height:1;color:var(--dim)}
+.opt i{display:grid;place-items:center;position:relative;border-radius:8px;background:var(--tile);color:var(--soft)}
+.opt canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:8px}
+.opt[aria-pressed=true]{color:#fff}
+.opt[aria-pressed=true] i::after{content:"";position:absolute;inset:-4px;border:2px solid #fff;border-radius:12px}
+#blurRow{align-items:center;padding-block:24px 23px}
+.bar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;height:56px;border-top:1px solid var(--line);padding:0 10px;font-size:15px;font-weight:500;text-align:center;color:var(--soft)}
+.bar button{grid-column:3;width:44px;height:44px;display:grid;place-items:center}
+.bar span{grid-column:2}
+
+/* рендер */
+#job{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:20px 16px 24px;gap:16px;text-align:center}
+#frame{flex:1;min-height:0;width:100%;display:grid;place-items:center;position:relative}
+#frame>*{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;border-radius:4px}
+#done{width:100%;height:100%;object-fit:contain}
+#job h2{margin:0;font-size:22px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums}
+#job p{margin:0;max-width:360px;font-size:14px;color:var(--dim)}
+#meter{width:min(100%,340px);height:4px;border-radius:2px;background:#3a3a3a;overflow:hidden}
+#meter b{display:block;height:100%;width:0;background:#fff}
+#job .acts{display:flex;flex-direction:column;gap:4px;width:min(100%,340px)}
+#job .acts .pill{min-height:52px;border-radius:26px;font-size:17px}
+.plain{min-height:44px;color:var(--soft)}
+#toast{position:fixed;left:50%;top:68px;transform:translateX(-50%);z-index:9;width:max-content;max-width:calc(100vw - 32px);background:#f2f2f2;color:#111;padding:10px 16px;border-radius:12px;font-size:14px}
+@media(max-height:560px){header{height:46px}#empty p{display:none}#transport{height:46px}}
+@media(prefers-reduced-motion:reduce){.panel{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 id="name">Видео с размытым фоном</h1>
+    <button id="replace" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13l-3.5-3.500M20 15H7l3.5 3.5"/></svg>Заменить</button>
+    <span id="size" hidden></span>
+    <button id="export" class="pill" hidden>Экспорт</button>
+  </header>
+
+  <main id="stage"><canvas id="view" role="img" aria-label="Предпросмотр кадра"></canvas><video id="clip" playsinline webkit-playsinline preload="auto"></video></main>
+
+  <div id="empty">
+    <button id="pick" class="pill">Выбрать видео</button>
+    <p id="hint">На экране пример. Ваше видео обрабатывается прямо на устройстве и никуда не отправляется.</p>
+  </div>
+
+  <div id="transport" hidden>
+    <button id="play" aria-label="Воспроизвести"></button>
+    <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Позиция в видео">
+    <span id="time">0:00 / 0:00</span>
+  </div>
+
+  <nav id="tools" aria-label="Инструменты">
+    <button id="toolRatio"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="17" height="17"/></svg>Соотношение сторон</button>
+    <button id="toolBlur"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3.8 4.3 6.2 7.5 6.2 11a6.2 6.2 0 0 1-12.4 0C5.8 10.5 8.2 7.3 12 3Z"/><path d="M12 17.200a3.2 3.2 0 0 0 3.1-3.2"/></svg>Размытие</button>
+  </nav>
+
+  <section id="panelRatio" class="panel" aria-label="Соотношение сторон" hidden>
+    <div class="row" id="ratioRow"></div>
+    <div class="bar"><span>Соотношение сторон</span><button class="ok" aria-label="Готово"></button></div>
+  </section>
+  <section id="panelBlur" class="panel" aria-label="Размытие" hidden>
+    <div class="row" id="blurRow"></div>
+    <div class="bar"><span>Размытие</span><button class="ok" aria-label="Готово"></button></div>
+  </section>
+</div>
+
+<div id="job" role="dialog" aria-modal="true" aria-labelledby="jobTitle" hidden>
+  <div id="frame"><canvas id="live"></canvas><video id="done" playsinline webkit-playsinline controls loop hidden></video></div>
+  <h2 id="jobTitle" aria-live="polite"></h2>
+  <div id="meter"><b></b></div>
+  <p id="jobText"></p>
+  <div class="acts"><button id="jobMain" class="pill"></button><button id="jobBack" class="plain"></button></div>
+</div>
+<div id="toast" role="status" hidden></div>
+<input id="file" type="file" accept="video/*" hidden>
+
+<script src="mediabunny.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+/* ---------- Наборы вариантов ---------- */
+
+const icon = {
+  corners: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.5 3h5.500v5.500M7.5 16H2v-5.5"/></svg>',
+  note: '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
+  camera: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.6"/><circle cx="17.6" cy="6.4" r="1.3" fill="currentColor" stroke="none"/></svg>',
+  tube: '<svg width="18" height="13" viewBox="0 0 24 17" fill="currentColor"><path fill-rule="evenodd" d="M4 .4C8-.1 16-.1 20 .4c2 .2 3.3 1.5 3.5 3.4.3 3 .3 6.4 0 9.4-.2 1.9-1.5 3.2-3.5 3.4-4 .5-12 .5-16 0-2-.2-3.3-1.5-3.5-3.4-.3-3-.3-6.4 0-9.400C.7 1.9 2 .6 4 .4ZM9.7 5v7l6-3.5-6-3.500Z"/></svg>',
+  box: (w, h) => `<svg width="${w + 2}" height="${h + 2}" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="1" width="${w}" height="${h}" rx="1"/></svg>`,
+  off: '<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13" cy="13" r="11.5"/><path d="M4.9 4.900l16.2 16.2"/></svg>',
+  play: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.300v15.400a.8.8 0 0 0 1.2.7l12.3-7.700a.8.8 0 0 0 0-1.400L8.2 3.600a.8.8 0 0 0-1.2.7Z"/></svg>',
+  pause: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+  ok: '<svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1.5 7.500l6.5 6.500L20.5 1.5"/></svg>'
+};
+
+// r — ширина к высоте, w/h — размер плитки в панели
+const RATIOS = [
+  {id: 'original', label: 'Оригинал', r: 0, w: 44, h: 44, icon: icon.corners},
+  {id: '9:16', label: '9:16', r: 9 / 16, w: 36, h: 64, icon: icon.note},
+  {id: '1:1', label: '1:1', r: 1, w: 44, h: 44, icon: icon.camera},
+  {id: '16:9', label: '16:9', r: 16 / 9, w: 64, h: 36, icon: icon.tube},
+  {id: '4:3', label: '4:3', r: 4 / 3, w: 53, h: 40, icon: icon.tube},
+  {id: '3:4', label: '3:4', r: 3 / 4, w: 40, h: 53, icon: icon.box(10, 13.5)},
+  {id: '5.8', label: '5,8"', r: 1125 / 2436, w: 34, h: 63, icon: icon.box(8, 16)},
+  {id: '2:1', label: '2:1', r: 2, w: 64, h: 32, icon: icon.box(16, 8)},
+  {id: '2.35:1', label: '2,35:1', r: 2.35, w: 66, h: 28, icon: icon.box(17, 7)},
+  {id: '1.85:1', label: '1,85:1', r: 1.85, w: 64, h: 35, icon: icon.box(16, 9)}
+];
+// сила размытия — доля от короткой стороны кадра
+const BLURS = [0, .009, .048, .09, .15];
+const BLUR_NAMES = ['Без размытия', 'Слабое', 'Среднее', 'Сильное', 'Максимальное'];
+
+/* ---------- Состояние ---------- */
+
+const KEY = 'video-frame-settings';
+const SMART = '9:16'; // формат Shorts, Reels и TikTok: его ставит кнопка «Соотношение сторон»
+const state = {ratio: SMART, blur: 2};
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY)) || {};
+  if (saved.blur > 0 && saved.blur in BLURS) state.blur = +saved.blur;
+} catch {}
+const remember = () => { try { localStorage.setItem(KEY, JSON.stringify({blur: state.blur})); } catch {} };
+
+const tag = $('clip'); // обычный плеер браузера
+let clip = tag;         // текущий плеер: tag или FileClip
+let file = null, url = '', src = null, panel = null, smart = false;
+
+/* ---------- Движок кадра: общий для предпросмотра и рендера ---------- */
+
+// Источник кадра: {w, h, paint(ctx, x, y, w, h)}
+const fromImage = (el, w, h) => ({w, h, paint: (g, x, y, dw, dh) => g.drawImage(el, x, y, dw, dh)});
+
+// Гауссово размытие тремя проходами «коробкой» по трём каналам
+function boxRadii(sigma) {
+  const ideal = Math.sqrt(4 * sigma * sigma + 1);
+  let lo = Math.floor(ideal); if (lo % 2 === 0) lo--;
+  const m = Math.round((12 * sigma * sigma - 3 * lo * lo - 12 * lo - 9) / (-4 * lo - 4));
+  return [0, 1, 2].map(i => ((i < m ? lo : lo + 2) - 1) / 2);
+}
+function box(a, b, len, lines, step, jump, r) {
+  const k = 1 / (2 * r + 1), end = (len - 1) * step;
+  for (let l = 0; l < lines; l++) for (let c = 0; c < 3; c++) {
+    const o = l * jump + c, first = a[o];
+    let sum = first * (r + 1);
+    for (let j = 0; j < r; j++) sum += a[o + Math.min(j * step, end)];
+    for (let i = 0; i < len; i++) {
+      const p = i * step;
+      sum += a[o + Math.min(p + r * step, end)] - a[o + Math.max(p - (r + 1) * step, 0)];
+      b[o + p] = sum * k;
+    }
+  }
+}
+
+// Возвращает функцию, которая отдаёт маленький размытый холст с видео «на весь кадр»
+function makeBlur() {
+  const pool = [];
+  let A = null, B = null;
+  const canvas = (i, w, h) => {
+    if (!pool[i]) {
+      const el = document.createElement('canvas');
+      pool[i] = {el, g: el.getContext('2d', {alpha: false, willReadFrequently: i === 0})};
+    }
+    const c = pool[i];
+    if (c.el.width !== w || c.el.height !== h) { c.el.width = w; c.el.height = h; }
+    c.g.imageSmoothingEnabled = true;
+    return c;
+  };
+  return (s, W, H, amount) => {
+    const short = Math.min(W, H);
+    // без чтения пикселей размываем растягиванием совсем маленькой копии
+    const k = Math.min(1, (canRead ? Math.max(72, Math.min(220, 4.5 / amount)) : Math.max(4, .55 / amount)) / short);
+    const w = Math.max(2, Math.round(W * k)), h = Math.max(2, Math.round(H * k));
+    // уменьшаем ступенями по 2 раза, чтобы фон не мерцал
+    const cover = Math.max(w / s.w, h / s.h);
+    const steps = Math.max(0, Math.ceil(Math.log2(1 / cover)) - 1);
+    let c = canvas(steps, w << steps, h << steps);
+    const dw = s.w * cover * 2 ** steps, dh = s.h * cover * 2 ** steps;
+    s.paint(c.g, (c.el.width - dw) / 2, (c.el.height - dh) / 2, dw, dh);
+    for (let i = steps - 1; i >= 0; i--) {
+      const n = canvas(i, w << i, h << i);
+      n.g.drawImage(c.el, 0, 0, n.el.width, n.el.height);
+      c = n;
+    }
+    if (!canRead) {
+      for (let i = 0; i < 4; i++) {
+        const n = canvas(20 + i, c.el.width * 2, c.el.height * 2);
+        n.g.drawImage(c.el, 0, 0, n.el.width, n.el.height);
+        c = n;
+      }
+      return c.el;
+    }
+    const img = c.g.getImageData(0, 0, w, h), d = img.data, n = w * h;
+    if (!A || A.length < n * 3) { A = new Float32Array(n * 3); B = new Float32Array(n * 3); }
+    for (let i = 0, p = 0, q = 0; i < n; i++, p += 4) { A[q++] = d[p]; A[q++] = d[p + 1]; A[q++] = d[p + 2]; }
+    for (const r of boxRadii(amount * Math.min(w, h))) {
+      box(A, B, w, h, 3, w * 3, r);
+      box(B, A, h, w, w * 3, 3, r);
+    }
+    for (let i = 0, p = 0, q = 0; i < n; i++, p += 4) { d[p] = A[q++]; d[p + 1] = A[q++]; d[p + 2] = A[q++]; }
+    c.g.putImageData(img, 0, 0);
+    return c.el;
+  };
+}
+
+// Некоторые окна запрещают читать пиксели, и фон выходит чёрным. Проверяем на белом листе
+let canRead = true;
+try {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64);
+  const b = document.createElement('canvas'); b.width = b.height = 8;
+  const q = b.getContext('2d'); q.drawImage(makeBlur()(fromImage(c, 64, 64), 64, 64, .05), 0, 0, 8, 8);
+  canRead = q.getImageData(4, 4, 1, 1).data[0] > 200;
+} catch { canRead = false; }
+
+// Видео никогда не обрезается. part — доля кадра под видео, нужна только для анимации.
+// Кадр из видео рисуется один раз: фон берём уже с холста, это вдвое дешевле
+function compose(g, W, H, s, amount, blur, part) {
+  const k = Math.min(W / s.w, H / s.h);
+  let fw = Math.round(part ? W * part.w : s.w * k), fh = Math.round(part ? H * part.h : s.h * k);
+  if (W - fw < 4) fw = W;
+  if (H - fh < 4) fh = H;
+  const x = Math.round((W - fw) / 2), y = Math.round((H - fh) / 2);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = k < .5 ? 'high' : 'low';
+  s.paint(g, x, y, fw, fh);
+  if (fw === W && fh === H) return;
+  const bands = [[0, 0, W, y], [0, y + fh, W, H - y - fh], [0, y, x, fh], [x + fw, y, W - x - fw, fh]].filter(b => b[2] > 0 && b[3] > 0);
+  if (!amount) { g.fillStyle = '#000'; for (const b of bands) g.fillRect(...b); return; }
+  const from = {w: fw, h: fh, paint: (c, dx, dy, dw, dh) => c.drawImage(g.canvas, x, y, fw, fh, dx, dy, dw, dh)};
+  const back = blur(from, W, H, amount), kx = back.width / W, ky = back.height / H;
+  g.imageSmoothingQuality = 'high';
+  for (const [bx, by, bw, bh] of bands) g.drawImage(back, bx * kx, by * ky, bw * kx, bh * ky, bx, by, bw, bh);
+}
+
+// То же самое на видеокарте: кадр загружается один раз, уменьшение, размытие и сборка идут в шейдерах.
+// Возвращает null, если видеокарты нет: тогда работает compose
+function makeGpu(W, H, sw, sh, amount) {
+  const el = document.createElement('canvas'); el.width = W; el.height = H;
+  const opt = {alpha: false, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance'};
+  const gl = el.getContext('webgl2', opt) || el.getContext('webgl', opt);
+  if (!gl) return null;
+  const shader = (type, text) => { const x = gl.createShader(type); gl.shaderSource(x, text); gl.compileShader(x); return x; };
+  // to — куда рисуем (доли кадра, y вниз), uv — какой кусок текстуры берём
+  const VS = 'attribute vec2 p;uniform vec4 to,uv;uniform float flip;varying vec2 t;void main(){t=uv.xy+p*uv.zw;vec2 q=(to.xy+p*to.zw)*2.-1.;gl_Position=vec4(q.x,q.y*flip,0,1);}';
+  const FS = 'precision highp float;varying vec2 t;uniform sampler2D m;uniform vec2 d;uniform float s;';
+  const program = body => {
+    const x = gl.createProgram();
+    gl.attachShader(x, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(x, shader(gl.FRAGMENT_SHADER, FS + body));
+    gl.bindAttribLocation(x, 0, 'p'); gl.linkProgram(x);
+    if (!gl.getProgramParameter(x, gl.LINK_STATUS)) throw new Error('shader: ' + gl.getProgramInfoLog(x));
+    const u = {}; for (const n of ['to', 'uv', 'flip', 'd', 's']) u[n] = gl.getUniformLocation(x, n);
+    return {x, u};
+  };
+  // уменьшение: четыре соседние выборки, d — их сдвиг
+  const copy = program('void main(){gl_FragColor=vec4((texture2D(m,t+d).rgb+texture2D(m,t-d).rgb+texture2D(m,t+vec2(d.x,-d.y)).rgb+texture2D(m,t+vec2(-d.x,d.y)).rgb)*.25,1);}');
+  // гауссово размытие вдоль одной оси, s — сила в точках маленькой копии
+  const gauss = program('void main(){vec3 c=texture2D(m,t).rgb;float n=1.;for(int i=1;i<40;i++){float f=float(i);if(f>s*3.)break;float w=exp(-.5*f*f/(s*s));c+=(texture2D(m,t+d*f).rgb+texture2D(m,t-d*f).rgb)*w;n+=2.*w;}gl_FragColor=vec4(c/n,1);}');
+  // плавное увеличение фона (кубический сплайн), d — размер маленькой копии
+  const grow = program('void main(){vec2 q=t*d-.5,f=fract(q);q-=f;vec2 a=1.-f,w0=a*a*a/6.,w1=(4.-6.*f*f+3.*f*f*f)/6.,w3=f*f*f/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3,h0=(q-.5+w1/g0)/d,h1=(q+1.5+w3/g1)/d;gl_FragColor=vec4((texture2D(m,h0).rgb*g0.x+texture2D(m,vec2(h1.x,h0.y)).rgb*g1.x)*g0.y+(texture2D(m,vec2(h0.x,h1.y)).rgb*g0.x+texture2D(m,h1).rgb*g1.x)*g1.y,1);}');
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const texture = (w, h) => {
+    const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    if (!w) return {x};
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0);
+    return {x, f, w, h};
+  };
+  const pass = (pr, from, target, to, uv, dx = 0, dy = 0, sigma = 1) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.f : null);
+    gl.viewport(0, 0, target ? target.w : W, target ? target.h : H);
+    gl.useProgram(pr.x); gl.bindTexture(gl.TEXTURE_2D, from.x);
+    gl.uniform4f(pr.u.to, ...to); gl.uniform4f(pr.u.uv, ...uv); gl.uniform1f(pr.u.flip, target ? 1 : -1);
+    gl.uniform2f(pr.u.d, dx, dy); gl.uniform1f(pr.u.s, sigma);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
+  const ALL = [0, 0, 1, 1];
+  const k = Math.min(W / sw, H / sh);
+  let fw = Math.round(sw * k), fh = Math.round(sh * k);
+  if (W - fw < 4) fw = W;
+  if (H - fh < 4) fh = H;
+  const x = Math.round((W - fw) / 2), y = Math.round((H - fh) / 2);
+  const bands = [[0, 0, W, y], [0, y + fh, W, H - y - fh], [0, y, x, fh], [x + fw, y, W - x - fw, fh]].filter(b => b[2] > 0 && b[3] > 0).map(b => [b[0] / W, b[1] / H, b[2] / W, b[3] / H]);
+  // маленькая копия того же размера, что и в makeBlur
+  const q = Math.min(1, Math.max(72, Math.min(220, 4.5 / (amount || 1))) / Math.min(W, H));
+  const w = Math.max(2, Math.round(W * q)), h = Math.max(2, Math.round(H * q)), cover = Math.max(w / sw, h / sh);
+  const steps = Math.max(0, Math.ceil(Math.log2(1 / cover)) - 1), cw = w / (sw * cover), ch = h / (sh * cover);
+  const blurred = bands.length && amount, chain = [];
+  if (blurred) for (let i = steps; i >= 0; i--) chain.push(texture(w << i, h << i));
+  const spare = blurred && texture(w, h), last = chain[chain.length - 1], sigma = amount * Math.min(w, h);
+  const input = texture(), soft = k < .5 ? .25 / k : 0; // сильное уменьшение (4K) сглаживаем дополнительно
+  return {
+    el,
+    draw(frame) {
+      if (gl.isContextLost()) throw new Error('gpu lost');
+      gl.bindTexture(gl.TEXTURE_2D, input.x);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frame);
+      if (blurred) {
+        chain.forEach((c, i) => pass(copy, i ? chain[i - 1] : input, c, ALL, i ? ALL : [(1 - cw) / 2, (1 - ch) / 2, cw, ch]));
+        pass(gauss, last, spare, ALL, ALL, 1 / w, 0, sigma);
+        pass(gauss, spare, last, ALL, ALL, 0, 1 / h, sigma);
+        for (const b of bands) pass(grow, last, null, b, b, w, h);
+      } else if (bands.length) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+      pass(copy, input, null, [x / W, y / H, fw / W, fh / H], ALL, soft / sw, soft / sh);
+    },
+    settle() { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }, // дождаться конца работы
+    free() { const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); }
+  };
+}
+// На первом кадре сверяем картинку и скорость. Видеокарту берём, только если она рисует так же и быстрее
+function gpuWins(gpu, sample, s, amount) {
+  const W = gpu.el.width, H = gpu.el.height, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', {alpha: false}), blur = makeBlur();
+  const time = (draw, el, settle) => {
+    let best = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const t = performance.now();
+      draw(); new VideoFrame(el, {timestamp: 0}).close(); settle();
+      best = Math.min(best, performance.now() - t);
+    }
+    return best;
+  };
+  const load = () => { const f = sample.toVideoFrame(); try { gpu.draw(f); } finally { f.close(); } };
+  const card = time(load, gpu.el, gpu.settle), usual = time(() => compose(g, W, H, s, amount, blur), c, () => g.getImageData(0, 0, 1, 1));
+  load();
+  const w = 96, h = Math.max(2, Math.round(w * H / W));
+  const shot = el => { const m = document.createElement('canvas'); m.width = w; m.height = h; const q = m.getContext('2d', {alpha: false}); q.imageSmoothingQuality = 'high'; q.drawImage(el, 0, 0, w, h); return q.getImageData(0, 0, w, h).data; };
+  const a = shot(gpu.el), b = shot(c);
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+  const diff = sum / a.length;
+  console.info(`рендер: видеокарта ${card.toFixed(1)} мс, обычный ${usual.toFixed(1)} мс, отличие ${diff.toFixed(2)}`);
+  return diff < 6 && card < usual;
+}
+
+// Размер готового файла: до 1080×1920, стороны чётные
+function outSize() {
+  const r = RATIOS.find(x => x.id === state.ratio).r, small = Math.min(src.w, src.h);
+  const ratio = r || src.w / src.h;
+  const short = r ? (small < 720 ? 720 : 1080) : Math.min(1080, small);
+  let w = ratio < 1 ? short : short * ratio, h = ratio < 1 ? short / ratio : short;
+  const k = Math.min(1, 1920 / Math.max(w, h));
+  const even = v => Math.max(2, Math.round(v * k / 2) * 2);
+  return {w: even(w), h: even(h)};
+}
+
+/* ---------- Пример на стартовом экране ---------- */
+
+function demoScene() {
+  const c = document.createElement('canvas'), W = c.width = 1280, H = c.height = 720, g = c.getContext('2d');
+  const grad = (y0, y1, ...cs) => { const l = g.createLinearGradient(0, y0, 0, y1); cs.forEach((x, i) => l.addColorStop(i / (cs.length - 1), x)); return l; };
+  g.fillStyle = grad(0, 460, '#2f5fa8', '#e58b8f', '#ffd08a'); g.fillRect(0, 0, W, H);
+  g.fillStyle = '#fff3cf'; g.beginPath(); g.arc(820, 330, 74, 0, 7); g.fill();
+  const hill = (color, y, ...pts) => { g.fillStyle = color; g.beginPath(); g.moveTo(0, 470); g.lineTo(0, y); for (let i = 0; i < pts.length; i += 4) g.quadraticCurveTo(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]); g.lineTo(W, 470); g.fill(); };
+  hill(grad(220, 470, '#b06a8c', '#d98a8a'), 330, 160, 190, 330, 300, 470, 380, 640, 290, 860, 420, 1040, 330, 1160, 250, 1280, 310);
+  hill(grad(300, 470, '#5b3f74', '#8a4f76'), 400, 200, 330, 420, 430, 640, 480, 820, 410, 1020, 330, 1280, 430);
+  g.fillStyle = grad(455, 720, '#f2a77f', '#8a5a94', '#2b3f7c'); g.fillRect(0, 455, W, 265);
+  g.fillStyle = 'rgba(255,240,200,.8)';
+  [[760, 474, 120], [778, 492, 90], [745, 512, 150], [780, 536, 84], [762, 562, 116], [796, 592, 52]].forEach(([x, y, w]) => { g.beginPath(); g.ellipse(x + w / 2, y, w / 2, 3.5, 0, 0, 7); g.fill(); });
+  // парусник
+  g.fillStyle = '#fffaf0'; g.beginPath(); g.moveTo(430, 300); g.quadraticCurveTo(540, 430, 552, 540); g.lineTo(430, 540); g.fill();
+  g.fillStyle = '#e4503a'; g.beginPath(); g.moveTo(416, 340); g.quadraticCurveTo(340, 440, 322, 540); g.lineTo(416, 540); g.fill();
+  g.fillStyle = '#2a2340'; g.fillRect(420, 286, 6, 280); g.beginPath(); g.moveTo(292, 556); g.lineTo(584, 556); g.quadraticCurveTo(556, 612, 510, 612); g.lineTo(350, 612); g.quadraticCurveTo(306, 604, 292, 556); g.fill();
+  g.fillStyle = 'rgba(30,24,60,.35)'; g.beginPath(); g.ellipse(438, 622, 170, 11, 0, 0, 7); g.fill();
+  return fromImage(c, W, H);
+}
+
+/* ---------- Предпросмотр ---------- */
+
+const view = $('view'), viewCtx = view.getContext('2d', {alpha: false}), viewBlur = makeBlur(), thumbBlur = makeBlur();
+
+// geo — размеры рамки (fw, fh) и видео в ней (vw, vh) на экране
+let geo = null, morphing = 0;
+function draw() {
+  if (!src || !geo) return;
+  const part = morphing ? {w: geo.vw / geo.fw, h: geo.vh / geo.fh} : null;
+  try { compose(viewCtx, view.width, view.height, src, BLURS[state.blur], viewBlur, part); } catch (e) { console.warn(e); }
+}
+function target() {
+  const box = $('stage').getBoundingClientRect(), o = outSize();
+  if (box.width < 2 || box.height < 2) return null;
+  const k = Math.min(box.width / o.w, box.height / o.h), fw = o.w * k, fh = o.h * k, v = Math.min(fw / src.w, fh / src.h);
+  return {fw, fh, vw: src.w * v, vh: src.h * v, max: o.w / fw};
+}
+function place(g) {
+  geo = g;
+  const q = Math.min(morphing ? 2 : 3, devicePixelRatio || 1, g.max);
+  const w = Math.max(2, Math.round(g.fw * q)), h = Math.max(2, Math.round(g.fh * q));
+  view.style.width = g.fw + 'px'; view.style.height = g.fh + 'px';
+  if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
+  draw();
+}
+function layout() {
+  const o = outSize();
+  $('size').textContent = `${o.w} × ${o.h}`;
+  if (morphing) return; // анимация сама придёт к новому размеру
+  const g = target();
+  if (g) place(g);
+}
+// Видео плавно уменьшается, вокруг него раскрывается размытый фон
+function morph() {
+  cancelAnimationFrame(morphing); morphing = 0;
+  const from = geo, t0 = performance.now();
+  if (!from || matchMedia('(prefers-reduced-motion:reduce)').matches) return layout();
+  const tick = now => {
+    const p = Math.min(1, Math.max(0, (now - t0) / 420)), e = 1 - (1 - p) ** 3, to = target();
+    if (p >= 1 || !to) { morphing = 0; return layout(); }
+    morphing = requestAnimationFrame(tick);
+    const mix = k => from[k] + (to[k] - from[k]) * e;
+    place({fw: mix('fw'), fh: mix('fh'), vw: mix('vw'), vh: mix('vh'), max: to.max});
+  };
+  morphing = requestAnimationFrame(tick);
+  layout();
+}
+function setRatio(id) {
+  $('toast').hidden = true;
+  const x = RATIOS.find(r => r.id === id);
+  if (state.ratio !== id) { state.ratio = id; marks(); morph(); }
+  if (file && x.r && Math.abs(x.r / (src.w / src.h) - 1) < .01) toast(`Видео уже в формате ${x.label}, поля не нужны`);
+}
+function thumbs() {
+  if (panel !== 'panelBlur') return;
+  document.querySelectorAll('#blurRow canvas').forEach(c => {
+    const g = c.getContext('2d', {alpha: false});
+    g.imageSmoothingQuality = 'high';
+    try { g.drawImage(thumbBlur(src, 186, 186, BLURS[c.dataset.level]), 0, 0, 186, 186); } catch (e) { console.warn(e); }
+  });
+}
+
+const stamp = t => { t = Math.max(0, Math.floor(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+function clock() {
+  const d = clip.duration || 0, p = d ? clip.currentTime / d : 0;
+  if (document.activeElement !== $('seek') || !clip.paused) $('seek').value = p * 1000;
+  $('seek').style.setProperty('--p', p * 100 + '%');
+  $('time').textContent = `${stamp(clip.currentTime)} / ${stamp(d)}`;
+}
+const onFrame = (v, f) => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(f) : requestAnimationFrame(f);
+let looping = false;
+function loop() {
+  if (looping) return;
+  looping = true;
+  const tick = () => { draw(); clock(); if (clip.paused || clip.ended) looping = false; else onFrame(clip, tick); };
+  onFrame(clip, tick);
+}
+function playState() {
+  const on = !clip.paused && !clip.ended;
+  $('play').innerHTML = on ? icon.pause : icon.play;
+  $('play').setAttribute('aria-label', on ? 'Пауза' : 'Воспроизвести');
+}
+const toggle = () => { if (!file) return; if (clip.paused || clip.ended) clip.play().catch(() => toast('Не получилось запустить видео')); else clip.pause(); };
+
+/* ---------- Второй плеер: читает кадры и звук прямо из файла ---------- */
+
+// Нужен там, где странице запрещено открывать видео обычным плеером (окно предпросмотра файлов)
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+class FileClip extends EventTarget {
+  paused = true; ended = false; at = 0; run = 0; want = null; nodes = new Set();
+  static async open(f) {
+    const M = window.Mediabunny, c = new FileClip();
+    if (!M || !window.VideoDecoder) throw new Error('no webcodecs');
+    c.input = new M.Input({source: new M.BlobSource(f), formats: M.ALL_FORMATS});
+    const v = await c.input.getPrimaryVideoTrack(), a = await c.input.getPrimaryAudioTrack();
+    if (!v || !(await v.canDecode())) throw new Error('cannot decode');
+    c.videoWidth = await v.getDisplayWidth(); c.videoHeight = await v.getDisplayHeight();
+    c.duration = await c.input.computeDuration();
+    c.first = Math.max(0, await v.getFirstTimestamp());
+    const k = Math.min(1, 1280 / Math.max(c.videoWidth, c.videoHeight));
+    c.sink = new M.CanvasSink(v, {width: Math.round(c.videoWidth * k), height: Math.round(c.videoHeight * k), fit: 'fill', poolSize: 4});
+    if (a && await a.canDecode()) c.sound = new M.AudioBufferSink(a);
+    const shot = await c.sink.getCanvas(c.first);
+    if (!shot) throw new Error('no frames');
+    c.frame = shot.canvas;
+    return c;
+  }
+  tell(type) { this.dispatchEvent(new Event(type)); }
+  clock() { return this.byAudio ? this.ac.currentTime : performance.now() / 1000; }
+  get currentTime() { return this.paused ? this.at : Math.min(this.duration, Math.max(this.base, this.base + this.clock() - this.t0)); }
+  set currentTime(t) {
+    this.at = this.want = Math.max(0, Math.min(this.duration, t)); this.ended = false;
+    if (!this.paused) { this.halt(); this.resume = true; }
+    this.seek();
+  }
+  async seek() {
+    if (this.seeking) return;
+    this.seeking = true;
+    while (this.want !== null) {
+      const t = Math.max(this.first, this.want); this.want = null;
+      try { const f = await this.sink.getCanvas(t); if (f) this.frame = f.canvas; } catch (e) { console.warn(e); }
+      this.tell('seeked');
+    }
+    this.seeking = false;
+    if (this.resume) { this.resume = false; this.play(); }
+  }
+  async play() {
+    if (!this.paused) return;
+    if (this.ended) { this.ended = false; this.at = 0; }
+    const run = ++this.run;
+    this.base = this.at; this.byAudio = false; this.t0 = this.clock(); this.paused = false;
+    if (this.sound) {
+      this.ac = this.ac || new (window.AudioContext || window.webkitAudioContext)();
+      await Promise.race([this.ac.resume(), sleep(400)]);
+      if (run !== this.run) return;
+      this.byAudio = this.ac.state === 'running'; this.t0 = this.clock();
+    }
+    this.tell('play');
+    this.pumpVideo(run);
+    if (this.byAudio) this.pumpSound(run);
+  }
+  halt() { this.run++; this.paused = true; for (const n of this.nodes) { try { n.stop(); } catch {} } this.nodes.clear(); }
+  pause() { if (this.paused) return; this.at = this.currentTime; this.halt(); this.tell('pause'); }
+  close() { this.halt(); if (this.ac) this.ac.close(); this.input.dispose(); }
+  async pumpVideo(run) {
+    try {
+      for await (const f of this.sink.canvases(Math.max(this.first, this.base))) {
+        if (run !== this.run) return;
+        const wait = f.timestamp - this.currentTime;
+        if (wait > .002) await sleep(wait * 1000);
+        if (run !== this.run) return;
+        this.frame = f.canvas;
+      }
+    } catch (e) { console.warn(e); }
+    if (run === this.run) await sleep(Math.max(0, this.duration - this.currentTime) * 1000);
+    if (run !== this.run) return;
+    this.at = this.duration; this.halt(); this.ended = true; this.tell('pause'); this.tell('ended');
+  }
+  async pumpSound(run) {
+    try {
+      for await (const {buffer, timestamp} of this.sound.buffers(this.base)) {
+        if (run !== this.run) return;
+        const n = this.ac.createBufferSource(), when = this.t0 + timestamp - this.base, late = this.ac.currentTime - when;
+        n.buffer = buffer; n.connect(this.ac.destination);
+        if (late <= 0) n.start(when); else if (late < buffer.duration) n.start(0, late); else continue;
+        this.nodes.add(n); n.onended = () => this.nodes.delete(n);
+        while (run === this.run && timestamp - this.currentTime > 1) await sleep(150);
+      }
+    } catch (e) { console.warn(e); }
+  }
+}
+
+/* ---------- Загрузка файла ---------- */
+
+const once = (el, ok, ms) => new Promise((res, rej) => {
+  const bad = () => rej(el.error || new Error('media'));
+  el.addEventListener(ok, res, {once: true}); el.addEventListener('error', bad, {once: true});
+  if (ms) setTimeout(res, ms);
+});
+
+// Обычный плеер. Если он не ответил за 8 секунд, считаем, что не открыл
+async function openTag(link) {
+  tag.muted = true;
+  tag.src = link; tag.load();
+  await Promise.race([once(tag, 'loadedmetadata'), sleep(8000).then(() => { throw new Error('timeout'); })]);
+  if (!tag.videoWidth) throw new Error('no video');
+  // Safari на iPhone показывает первый кадр только после запуска
+  try { await Promise.race([tag.play(), sleep(1500)]); await new Promise(r => { onFrame(tag, r); setTimeout(r, 600); }); } catch {}
+  tag.pause();
+  if (tag.error) throw tag.error;
+  tag.currentTime = 0.001;
+  await once(tag, 'seeked', 1500);
+  if (tag.error) throw tag.error;
+  tag.muted = false;
+  return tag;
+}
+
+let opening = 0;
+async function open(f) {
+  if (!f) return;
+  const turn = ++opening, old = {clip, url}, link = URL.createObjectURL(f);
+  clip.pause();
+  const slow = setTimeout(() => toast('Открываю видео…', 60000), 400);
+  let next = null;
+  try { next = await openTag(link); }
+  catch (e) {
+    console.warn(e);
+    if (turn === opening) { tag.removeAttribute('src'); tag.load(); }
+    try { next = await FileClip.open(f); } catch (e2) { console.warn(e2); }
+  }
+  clearTimeout(slow);
+  if (turn !== opening) { if (next && next !== tag) next.close(); URL.revokeObjectURL(link); return; }
+  if (!next) {
+    URL.revokeObjectURL(link);
+    if (file && old.clip === tag) tag.src = old.url;
+    toast('Это видео не открылось. Попробуйте другой файл: MP4 или MOV.');
+    return;
+  }
+  if (old.clip !== tag) old.clip.close();
+  if (old.url) URL.revokeObjectURL(old.url);
+  file = f; url = link; clip = next;
+  src = {w: next.videoWidth, h: next.videoHeight, paint: (g, x, y, w, h) => g.drawImage(next === tag ? tag : next.frame, x, y, w, h)};
+  if (next !== tag) listen(next);
+  if (!state.blur) state.blur = 2; // «без размытия» действует только на то видео, где его выбрали
+  // новое видео видно как есть, поля появятся по кнопке
+  $('toast').hidden = true;
+  cancelAnimationFrame(morphing); morphing = 0;
+  state.ratio = 'original'; smart = false; marks();
+  if (panel) show(null);
+  $('name').hidden = $('empty').hidden = true;
+  $('replace').hidden = $('size').hidden = $('export').hidden = $('transport').hidden = false;
+  playState(); clock(); layout(); thumbs();
+}
+
+/* ---------- Рендер ---------- */
+
+const live = $('live');
+let out = null; // холст текущего рендера
+let job = null, result = null, downloads = null;
+const inClaude = !!(window.claude && claude.use);
+const askDownloads = inClaude ? claude.use('downloads').then(d => downloads = d, () => null) : null;
+
+const ONLINE = /^http/.test(location.protocol) && self === top; // открыто как обычный сайт
+const NO_SAVE = ONLINE
+  ? 'Этот браузер не умеет сохранять видео в Фото. Откройте страницу в Safari.'
+  : 'Это окно предпросмотра, сохранять из него в Фото нельзя. Откройте приложение по ссылке из чата, а не файлом.';
+function canShare() {
+  try { return !!navigator.canShare && navigator.canShare({files: [new File(['x'], 'x.mp4', {type: 'video/mp4'})]}); } catch { return false; }
+}
+if (IOS && !inClaude && !canShare()) $('hint').textContent = NO_SAVE; // предупреждаем до рендера, а не после
+
+function progress(p) {
+  const n = Math.min(99, Math.floor(p * 100)), text = `Рендер ${n}%`;
+  if ($('jobTitle').textContent === text) return;
+  $('jobTitle').textContent = text;
+  $('meter').firstElementChild.style.width = n + '%';
+}
+let shown = 0;
+function showLive() {
+  const now = performance.now();
+  if (now - shown < 400) return;
+  shown = now;
+  live.getContext('2d', {alpha: false}).drawImage(out, 0, 0, live.width, live.height);
+}
+function screen(mode, o = {}) {
+  $('job').hidden = false; $('app').inert = true;
+  $('done').hidden = mode !== 'done'; live.hidden = mode === 'done';
+  $('meter').hidden = mode !== 'run';
+  $('jobMain').hidden = !o.main; $('jobMain').textContent = o.main || ''; $('jobMain').onclick = o.onMain || null;
+  $('jobBack').textContent = o.back; $('jobBack').onclick = o.onBack || closeJob;
+  if (o.title) $('jobTitle').textContent = o.title;
+  $('jobText').textContent = o.text || '';
+}
+function closeJob() {
+  $('done').pause(); $('done').removeAttribute('src'); $('done').load();
+  if (result) URL.revokeObjectURL(result.url);
+  result = null; job = null;
+  $('job').hidden = true; $('app').inert = false;
+  $('export').focus({preventScroll: true});
+  draw();
+}
+
+// Быстрый путь: декодер и кодировщик устройства, звук копируется без потерь
+async function renderFast(task) {
+  const M = window.Mediabunny;
+  if (!M || !window.VideoEncoder || !window.VideoDecoder) throw new Error('no webcodecs');
+  const {w, h} = task;
+  const input = new M.Input({source: new M.BlobSource(file), formats: M.ALL_FORMATS});
+  const track = await input.getPrimaryVideoTrack();
+  if (!track) throw new Error('no video track');
+  const fps = Math.min(60, Math.max(24, (await track.computePacketStats(120)).averagePacketRate || 30));
+  const quality = new M.Quality({bitrate: Math.round(Math.min(20e6, Math.max(3e6, w * h * fps * .15)))});
+  const codec = await M.getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], {width: w, height: h, quality});
+  if (!codec) throw new Error('no encoder');
+  const output = new M.Output({format: new M.Mp4OutputFormat({fastStart: false}), target: new M.BufferTarget()});
+  // AAC копируем как есть; остальное по возможности переводим в AAC, чтобы звук был слышен в «Фото»
+  const sound = await input.getPrimaryAudioTrack(), hasAudio = !!sound, audio = {};
+  if (sound && (await sound.getCodec()) !== 'aac' && await M.canEncodeAudio('aac')) audio.codec = 'aac';
+  // Поля не нужны и размер тот же: переписываем видео без перекодирования, за секунды и без потерь
+  const asIs = Math.abs(w - src.w) < 2 && Math.abs(h - src.h) < 2 && ['avc', 'hevc'].includes(await track.getCodec());
+  // HDR оставляем обычной отрисовке: браузер сам приводит его цвета к обычным
+  const plain = asIs || await track.hasHighDynamicRange();
+  let gpu, g, blur;
+  const process = sample => {
+    const s = {w: sample.displayWidth, h: sample.displayHeight, paint: (c, x, y, dw, dh) => sample.draw(c, x, y, dw, dh)};
+    if (gpu === undefined) {
+      try { gpu = task.gpu = plain ? null : makeGpu(w, h, s.w, s.h, task.amount); } catch (e) { console.warn(e); gpu = null; }
+      if (gpu) {
+        let good = false;
+        try { good = gpuWins(gpu, sample, s, task.amount); } catch (e) { console.warn(e); }
+        if (!good) { gpu.free(); gpu = task.gpu = null; }
+      }
+      if (gpu) out = gpu.el; else { g = out.getContext('2d', {alpha: false}); blur = makeBlur(); }
+    }
+    if (gpu) { const f = sample.toVideoFrame(); try { gpu.draw(f); } finally { f.close(); } }
+    else compose(g, w, h, s, task.amount, blur);
+    const done = new M.VideoSample(out, {timestamp: sample.timestamp, duration: sample.duration});
+    showLive();
+    return done;
+  };
+  const conv = await M.Conversion.init({
+    input, output, tracks: 'primary', showWarnings: false, audio,
+    video: asIs ? {} : {codec, quality, forceTranscode: true, allowTransformationMetadata: false, keyFrameInterval: 2, processedWidth: w, processedHeight: h, process}
+  });
+  const used = conv.utilizedTracks.map(t => t.type);
+  if (!conv.isValid || !used.includes('video') || (hasAudio && !used.includes('audio'))) throw new Error('unsupported tracks');
+  conv.onProgress = progress;
+  task.stop = () => conv.cancel();
+  if (task.cancelled) throw new Error('cancelled');
+  try { await conv.execute(); } finally { if (task.gpu) task.gpu.free(); input.dispose(); }
+  return new Blob([output.target.buffer], {type: 'video/mp4'});
+}
+
+// Запасной путь: запись холста, пока видео проигрывается
+function renderLive(task) {
+  return new Promise((resolve, reject) => {
+    const type = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+    if (!type || !out.captureStream) return reject(new Error('no recorder'));
+    const {w, h} = task, blur = makeBlur(), g = out.getContext('2d', {alpha: false});
+    const v = document.createElement('video'), ac = new (window.AudioContext || window.webkitAudioContext)();
+    v.playsInline = true; v.src = url; v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
+    document.body.append(v); ac.resume();
+    const stream = out.captureStream(30), to = ac.createMediaStreamDestination();
+    ac.createMediaElementSource(v).connect(to);
+    to.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+    const rec = new MediaRecorder(stream, {mimeType: type, videoBitsPerSecond: Math.round(w * h * 5), audioBitsPerSecond: 192000}), parts = [];
+    let error = null;
+    const finish = e => { error = error || e || null; if (rec.state !== 'inactive') rec.stop(); else rec.onstop(); };
+    rec.ondataavailable = e => e.data.size && parts.push(e.data);
+    rec.onstop = () => {
+      v.pause(); v.remove(); ac.close(); stream.getTracks().forEach(t => t.stop());
+      if (error) reject(error); else resolve(new Blob(parts, {type: type.split(';')[0]}));
+    };
+    task.stop = () => finish(new Error('cancelled'));
+    const s = () => fromImage(v, v.videoWidth, v.videoHeight);
+    const tick = () => {
+      if (rec.state === 'inactive') return;
+      compose(g, w, h, s(), task.amount, blur); showLive(); progress(v.currentTime / v.duration);
+      if (!v.ended) onFrame(v, tick);
+    };
+    v.onended = () => finish(); v.onerror = () => finish(v.error);
+    v.play().then(() => { compose(g, w, h, s(), task.amount, blur); rec.start(1000); onFrame(v, tick); }, finish);
+  });
+}
+
+async function run(mode) {
+  clip.pause();
+  const o = outSize();
+  const task = job = {w: o.w, h: o.h, amount: BLURS[state.blur], cancelled: false, stop: null, start: performance.now()};
+  out = document.createElement('canvas'); out.width = o.w; out.height = o.h;
+  const k = Math.min(1, 960 / Math.max(o.w, o.h));
+  live.width = Math.round(o.w * k); live.height = Math.round(o.h * k);
+  live.getContext('2d', {alpha: false}).drawImage(view, 0, 0, live.width, live.height);
+  progress(0);
+  screen('run', {
+    text: 'Не сворачивайте окно и не блокируйте экран, пока идёт рендер.', back: 'Отменить',
+    onBack: () => { task.cancelled = true; task.stop && task.stop(); closeJob(); }
+  });
+  let lock = null, blob = null;
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => job === task ? lock = l : l.release(), () => {}); } catch {}
+  try {
+    blob = await (mode === 'live' ? renderLive(task) : renderFast(task));
+  } catch (e) {
+    if (task.cancelled) return;
+    console.warn(e);
+    if (mode === 'live' || clip !== tag) screen('fail', {title: 'Рендер не получился', text: 'Браузер не справился с этим видео. Обновите систему или попробуйте другой файл.', back: 'Назад'});
+    else screen('fail', {
+      title: 'Быстрый рендер не подошёл', text: `Это видео можно записать в реальном времени. Займёт столько же, сколько длится ролик: ${stamp(clip.duration)}.`,
+      main: 'Записать', onMain: () => run('live'), back: 'Назад'
+    });
+    return;
+  } finally { if (lock) lock.release().catch(() => {}); }
+  if (task.cancelled) return;
+  finished(blob, (performance.now() - task.start) / 1000);
+}
+
+function finished(blob, took) {
+  const ext = blob.type.includes('webm') ? 'webm' : 'mp4';
+  const base = (file.name || 'video').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60) || 'video';
+  const name = `${base}_${state.ratio.replace(':', 'x')}.${ext}`;
+  result = {blob, name, url: URL.createObjectURL(blob)};
+  $('done').onerror = () => { if (result) { $('done').hidden = true; live.hidden = false; requestAnimationFrame(() => live.getContext('2d').drawImage(live, 0, 0)); } }; // плеер запрещён: оставляем последний кадр
+  $('done').src = result.url + '#t=0.001';
+  const mb = blob.size / 1048576, size = (mb < 10 ? mb.toFixed(1) : Math.round(mb)).toString().replace('.', ',');
+  screen('done', {
+    title: 'Видео готово', text: `${out.width} × ${out.height}, ${size} МБ, рендер занял ${stamp(Math.ceil(took))}. ` + (IOS ? 'В открывшемся меню нажмите «Сохранить видео».' : 'Файл появится в загрузках и в галерее.'),
+    main: IOS ? 'Сохранить в Фото' : 'Скачать на устройство', onMain: save, back: 'Вернуться к настройкам'
+  });
+}
+
+async function save() {
+  if (!result) return;
+  const {blob, name} = result, say = t => { $('jobText').textContent = t; };
+  // 1. Внутри Claude файл отдаёт само приложение
+  if (inClaude) {
+    if (!downloads) { say('Подключаю сохранение…'); await Promise.race([askDownloads, new Promise(r => setTimeout(r, 8000))]); }
+    if (!downloads) return say('Здесь сохранять файлы нельзя. Откройте страницу в приложении Claude или в браузере под своим аккаунтом.');
+    try {
+      await downloads.save({filename: name, data: blob});
+      say(IOS ? 'Готово, если выбрали «Сохранить видео». Если ролик попал в «Файлы», откройте его там и нажмите «Поделиться», затем «Сохранить видео».' : 'Файл сохранён.');
+    }
+    catch (e) {
+      say({
+        declined: 'Сохранение отменено. Видео ещё здесь, можно нажать снова.',
+        rate_limited: 'Слишком часто. Подождите несколько секунд и нажмите снова.',
+        too_large: 'Файл слишком большой для этого приложения. Откройте страницу в браузере.',
+        host_unavailable: 'Это приложение не умеет сохранять файлы. Откройте страницу в браузере.'
+      }[e && e.code] || 'Сохранить не получилось. Откройте страницу в браузере и попробуйте снова.');
+    }
+    return;
+  }
+  // 2. iPhone и iPad: системное меню с пунктом «Сохранить видео»
+  const f = new File([blob], name, {type: blob.type});
+  if (IOS && navigator.canShare && navigator.canShare({files: [f]})) {
+    try { await navigator.share({files: [f]}); say('Если выбрали «Сохранить видео», ролик уже в Фото.'); return; }
+    catch (e) { if (e.name === 'AbortError') return say('Сохранение отменено. Видео ещё здесь, можно нажать снова.'); }
+  }
+  // 3. Обычное скачивание
+  const a = document.createElement('a');
+  a.href = result.url; a.download = name; document.body.append(a); a.click(); a.remove();
+  say(IOS ? NO_SAVE : 'Файл отправлен в загрузки.');
+}
+
+/* ---------- Интерфейс ---------- */
+
+let toastTimer;
+function toast(t, ms = 5000) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, ms); }
+
+$('ratioRow').innerHTML = RATIOS.map(x => `<button class="opt" data-ratio="${x.id}"><i style="width:${x.w}px;height:${x.h}px">${x.icon}</i>${x.label}</button>`).join('');
+$('blurRow').innerHTML = BLURS.map((b, i) => `<button class="opt" data-blur="${i}" aria-label="${BLUR_NAMES[i]}"><i style="width:62px;height:62px">${i ? `<canvas width="186" height="186" data-level="${i}"></canvas>` : icon.off}</i></button>`).join('');
+document.querySelectorAll('.ok').forEach(b => { b.innerHTML = icon.ok; b.onclick = () => show(null); });
+
+function marks() {
+  document.querySelectorAll('[data-ratio]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ratio === state.ratio));
+  document.querySelectorAll('[data-blur]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.blur === state.blur));
+}
+function show(id) {
+  const was = panel; panel = id;
+  $('tools').hidden = !!id;
+  for (const p of ['panelRatio', 'panelBlur']) $(p).hidden = p !== id;
+  if (id === 'panelRatio' && file && !smart) { smart = true; setRatio(SMART); }
+  layout(); thumbs();
+  if (id) {
+    const on = $(id).querySelector('[aria-pressed=true]'), row = on.parentElement;
+    row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  } else if (was) $(was === 'panelRatio' ? 'toolRatio' : 'toolBlur').focus({preventScroll: true});
+}
+$('toolRatio').onclick = () => show('panelRatio');
+$('toolBlur').onclick = () => show('panelBlur');
+$('ratioRow').onclick = e => { const b = e.target.closest('[data-ratio]'); if (b) setRatio(b.dataset.ratio); };
+$('blurRow').onclick = e => { const b = e.target.closest('[data-blur]'); if (b) { state.blur = +b.dataset.blur; marks(); remember(); draw(); } };
+
+$('pick').onclick = $('replace').onclick = () => $('file').click();
+$('file').onchange = e => { open(e.target.files[0]); e.target.value = ''; };
+$('export').onclick = () => run(window.VideoEncoder && window.VideoDecoder ? 'fast' : 'live');
+$('play').onclick = toggle;
+view.onclick = () => file ? toggle() : $('file').click();
+$('seek').oninput = e => { if (clip.duration) { clip.currentTime = Math.min(clip.duration - .01, e.target.value / 1000 * clip.duration); clock(); } };
+function listen(c) {
+  const on = (type, f) => c.addEventListener(type, () => { if (c === clip && file) f(); });
+  on('play', () => { playState(); loop(); });
+  on('pause', playState);
+  on('ended', () => { playState(); draw(); clock(); });
+  on('seeked', () => { draw(); clock(); if (clip.paused) thumbs(); });
+}
+listen(tag);
+
+addEventListener('keydown', e => {
+  if (!$('job').hidden) return;
+  if (e.key === 'Escape' && panel) show(null);
+  if (e.key === ' ' && !e.target.closest('button,input')) { e.preventDefault(); toggle(); }
+});
+for (const t of ['dragenter', 'dragover', 'dragleave', 'drop']) addEventListener(t, e => {
+  e.preventDefault();
+  $('stage').classList.toggle('drop', t === 'dragenter' || t === 'dragover');
+  if (t === 'drop' && $('job').hidden) open(e.dataTransfer.files[0]);
+});
+
+src = demoScene();
+marks(); playState();
+const stageSize = new ResizeObserver(layout);
+stageSize.observe($('stage'));
+layout();
+}
+</script>
+</body>
+</html>
