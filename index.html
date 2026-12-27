@@ -50,9 +50,9 @@ input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:line
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6.5px;border-radius:50%;background:#fff}
 input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff}
 
-/* низ: две кнопки и их панели */
-#tools{flex:none;display:flex;justify-content:center;gap:28px;background:#1c1c1c;padding:12px 16px 14px}
-#tools button{width:104px;min-height:64px;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:13px;line-height:1.2;color:var(--soft)}
+/* низ: три кнопки и их панели */
+#tools{flex:none;display:flex;justify-content:center;gap:12px;background:#1c1c1c;padding:12px 16px 14px}
+#tools button{flex:0 1 104px;min-width:0;min-height:64px;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:13px;line-height:1.2;color:var(--soft)}
 #tools button:active{opacity:.6}
 .panel{flex:none;background:var(--panel);animation:up .2s ease-out}
 @keyframes up{from{transform:translateY(24px);opacity:.4}}
@@ -66,6 +66,11 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
 .opt[aria-pressed=true] i::after{content:"";position:absolute;inset:-4px;border:2px solid #fff;border-radius:12px}
 #blurRow{align-items:center;padding-block:24px 23px}
 .bar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;height:56px;border-top:1px solid var(--line);padding:0 10px;font-size:15px;font-weight:500;text-align:center;color:var(--soft)}
+.bar small{display:block;font-size:12px;font-weight:400;line-height:1.3;color:var(--dim)}
+.speed{display:flex;justify-content:center;align-items:center;gap:4px;padding:0 16px 12px;font-size:13px;color:var(--dim)}
+.speed span{margin-right:6px}
+.speed button{min-height:36px;padding:0 13px;border-radius:18px;color:var(--soft)}
+.speed button[aria-pressed=true]{background:var(--tile);color:#fff}
 .bar button{grid-column:3;width:44px;height:44px;display:grid;place-items:center}
 .bar span{grid-column:2}
 
@@ -110,12 +115,18 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
 
   <nav id="tools" aria-label="Инструменты">
     <button id="toolRatio"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="17" height="17"/></svg>Соотношение сторон</button>
+    <button id="toolSmart"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4.500A1.500 1.500 0 0 1 4.500 3H8M16 3h3.500A1.500 1.500 0 0 1 21 4.500V8M21 16v3.500a1.500 1.500 0 0 1-1.500 1.500H16M8 21H4.500A1.500 1.500 0 0 1 3 19.500V16"/><circle cx="12" cy="9.700" r="2.700"/><path d="M7 17.500c.6-2.500 2.500-3.700 5-3.700s4.400 1.200 5 3.700"/></svg>Умное соотношение</button>
     <button id="toolBlur"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3.8 4.3 6.2 7.5 6.2 11a6.2 6.2 0 0 1-12.4 0C5.8 10.5 8.2 7.3 12 3Z"/><path d="M12 17.200a3.2 3.2 0 0 0 3.1-3.2"/></svg>Размытие</button>
   </nav>
 
   <section id="panelRatio" class="panel" aria-label="Соотношение сторон" hidden>
     <div class="row" id="ratioRow"></div>
     <div class="bar"><span>Соотношение сторон</span><button class="ok" aria-label="Готово"></button></div>
+  </section>
+  <section id="panelSmart" class="panel" aria-label="Умное соотношение" hidden>
+    <div class="row" id="smartRow"></div>
+    <div class="speed" id="speedRow" role="group" aria-label="Скорость камеры"><span>Камера</span></div>
+    <div class="bar"><span>Умное соотношение<small id="scanText">Кадр следует за лицами</small></span><button class="ok" aria-label="Готово"></button></div>
   </section>
   <section id="panelBlur" class="panel" aria-label="Размытие" hidden>
     <div class="row" id="blurRow"></div>
@@ -168,22 +179,27 @@ const RATIOS = [
 ];
 // сила размытия — доля от короткой стороны кадра
 const BLURS = [0, .009, .048, .09, .15];
+// умный кадр: smooth — за сколько секунд камера плавно переезжает, rest — насколько лицо может отойти, пока она стоит (доля кадра)
+const SPEEDS = [{label: 'Плавно', smooth: .9, rest: .2}, {label: 'Обычно', smooth: .45, rest: .12}, {label: 'Быстро', smooth: .2, rest: .06}];
 const BLUR_NAMES = ['Без размытия', 'Слабое', 'Среднее', 'Сильное', 'Максимальное'];
 
 /* ---------- Состояние ---------- */
 
 const KEY = 'video-frame-settings';
 const SMART = '9:16'; // формат Shorts, Reels и TikTok: его ставит кнопка «Соотношение сторон»
-const state = {ratio: SMART, blur: 2};
+// fit: whole — видео целиком и размытые поля, crop — кадр обрезан и следует за лицами
+const state = {fit: 'whole', ratio: SMART, blur: 2, speed: 1};
 try {
   const saved = JSON.parse(localStorage.getItem(KEY)) || {};
   if (saved.blur > 0 && saved.blur in BLURS) state.blur = +saved.blur;
+  if (saved.speed in SPEEDS) state.speed = +saved.speed;
 } catch {}
-const remember = () => { try { localStorage.setItem(KEY, JSON.stringify({blur: state.blur})); } catch {} };
+const remember = () => { try { localStorage.setItem(KEY, JSON.stringify({blur: state.blur, speed: state.speed})); } catch {} };
 
+const MIDDLE = {x: .5, y: .5};
 const tag = $('clip'); // обычный плеер браузера
 let clip = tag;         // текущий плеер: tag или FileClip
-let file = null, url = '', src = null, panel = null, smart = false;
+let file = null, url = '', src = null, panel = null, auto = false;
 
 /* ---------- Движок кадра: общий для предпросмотра и рендера ---------- */
 
@@ -272,20 +288,23 @@ try {
   canRead = q.getImageData(4, 4, 1, 1).data[0] > 200;
 } catch { canRead = false; }
 
-// Видео никогда не обрезается. part — доля кадра под видео, нужна только для анимации.
+// Без look видео помещается целиком. look — точка {x, y} в долях видео, вокруг которой кадр обрезается.
+// part — доля кадра под видео, нужна только для анимации.
 // Кадр из видео рисуется один раз: фон берём уже с холста, это вдвое дешевле
-function compose(g, W, H, s, amount, blur, part) {
-  const k = Math.min(W / s.w, H / s.h);
-  let fw = Math.round(part ? W * part.w : s.w * k), fh = Math.round(part ? H * part.h : s.h * k);
-  if (W - fw < 4) fw = W;
-  if (H - fh < 4) fh = H;
-  const x = Math.round((W - fw) / 2), y = Math.round((H - fh) / 2);
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = k < .5 ? 'high' : 'low';
+const along = (full, size, at) => size > full ? Math.min(0, Math.max(full - size, full / 2 - at * size)) : Math.round((full - size) / 2);
+function compose(g, W, H, s, amount, blur, part, look) {
+  const k = (look ? Math.max : Math.min)(W / s.w, H / s.h);
+  let fw = part ? W * part.w : s.w * k, fh = part ? H * part.h : s.h * k;
+  if (Math.abs(W - fw) < 4) fw = W; else if (fw < W) fw = Math.round(fw);
+  if (Math.abs(H - fh) < 4) fh = H; else if (fh < H) fh = Math.round(fh);
+  const x = along(W, fw, look ? look.x : .5), y = along(H, fh, look ? look.y : .5);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = k < .5 || (look && g !== viewCtx && k > 1.1) ? 'high' : 'low';
   s.paint(g, x, y, fw, fh);
-  if (fw === W && fh === H) return;
-  const bands = [[0, 0, W, y], [0, y + fh, W, H - y - fh], [0, y, x, fh], [x + fw, y, W - x - fw, fh]].filter(b => b[2] > 0 && b[3] > 0);
+  if (fw >= W && fh >= H) return;
+  const vx = Math.max(0, x), vy = Math.max(0, y), vw = Math.min(W, fw), vh = Math.min(H, fh); // видимая часть видео
+  const bands = [[0, 0, W, vy], [0, vy + vh, W, H - vy - vh], [0, vy, vx, vh], [vx + vw, vy, W - vx - vw, vh]].filter(b => b[2] > 0 && b[3] > 0);
   if (!amount) { g.fillStyle = '#000'; for (const b of bands) g.fillRect(...b); return; }
-  const from = {w: fw, h: fh, paint: (c, dx, dy, dw, dh) => c.drawImage(g.canvas, x, y, fw, fh, dx, dy, dw, dh)};
+  const from = {w: vw, h: vh, paint: (c, dx, dy, dw, dh) => c.drawImage(g.canvas, vx, vy, vw, vh, dx, dy, dw, dh)};
   const back = blur(from, W, H, amount), kx = back.width / W, ky = back.height / H;
   g.imageSmoothingQuality = 'high';
   for (const [bx, by, bw, bh] of bands) g.drawImage(back, bx * kx, by * ky, bw * kx, bh * ky, bx, by, bw, bh);
@@ -293,7 +312,7 @@ function compose(g, W, H, s, amount, blur, part) {
 
 // То же самое на видеокарте: кадр загружается один раз, уменьшение, размытие и сборка идут в шейдерах.
 // Возвращает null, если видеокарты нет: тогда работает compose
-function makeGpu(W, H, sw, sh, amount) {
+function makeGpu(W, H, sw, sh, amount, crop) {
   const el = document.createElement('canvas'); el.width = W; el.height = H;
   const opt = {alpha: false, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance'};
   const gl = el.getContext('webgl2', opt) || el.getContext('webgl', opt);
@@ -316,6 +335,8 @@ function makeGpu(W, H, sw, sh, amount) {
   const gauss = program('void main(){vec3 c=texture2D(m,t).rgb;float n=1.;for(int i=1;i<40;i++){float f=float(i);if(f>s*3.)break;float w=exp(-.5*f*f/(s*s));c+=(texture2D(m,t+d*f).rgb+texture2D(m,t-d*f).rgb)*w;n+=2.*w;}gl_FragColor=vec4(c/n,1);}');
   // плавное увеличение фона (кубический сплайн), d — размер маленькой копии
   const grow = program('void main(){vec2 q=t*d-.5,f=fract(q);q-=f;vec2 a=1.-f,w0=a*a*a/6.,w1=(4.-6.*f*f+3.*f*f*f)/6.,w3=f*f*f/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3,h0=(q-.5+w1/g0)/d,h1=(q+1.5+w3/g1)/d;gl_FragColor=vec4((texture2D(m,h0).rgb*g0.x+texture2D(m,vec2(h1.x,h0.y)).rgb*g1.x)*g0.y+(texture2D(m,vec2(h0.x,h1.y)).rgb*g0.x+texture2D(m,h1).rgb*g1.x)*g1.y,1);}');
+  // чёткое увеличение для умного кадра (Катмулл — Ром), d — размер видео
+  const sharp = crop && program('void main(){vec2 q=t*d-.5,f=fract(q);q-=f;vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),g=w1+w2,a=(q-.5)/d,b=(q+.5+w2/g)/d,c=(q+2.5)/d;vec3 o=texture2D(m,vec2(b.x,a.y)).rgb*g.x*w0.y+(texture2D(m,vec2(a.x,b.y)).rgb*w0.x+texture2D(m,b).rgb*g.x+texture2D(m,vec2(c.x,b.y)).rgb*w3.x)*g.y+texture2D(m,vec2(b.x,c.y)).rgb*g.x*w3.y;float n=g.x*w0.y+(w0.x+g.x+w3.x)*g.y+g.x*w3.y;gl_FragColor=vec4(clamp(o/n,0.,1.),1);}');
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -337,7 +358,7 @@ function makeGpu(W, H, sw, sh, amount) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   const ALL = [0, 0, 1, 1];
-  const k = Math.min(W / sw, H / sh);
+  const k = (crop ? Math.max : Math.min)(W / sw, H / sh);
   let fw = Math.round(sw * k), fh = Math.round(sh * k);
   if (W - fw < 4) fw = W;
   if (H - fh < 4) fh = H;
@@ -353,10 +374,14 @@ function makeGpu(W, H, sw, sh, amount) {
   const input = texture(), soft = k < .5 ? .25 / k : 0; // сильное уменьшение (4K) сглаживаем дополнительно
   return {
     el,
-    draw(frame) {
+    draw(frame, look) {
       if (gl.isContextLost()) throw new Error('gpu lost');
       gl.bindTexture(gl.TEXTURE_2D, input.x);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frame);
+      if (crop) {
+        const to = [along(W, sw * k, look.x) / W, along(H, sh * k, look.y) / H, sw * k / W, sh * k / H];
+        return k > 1.1 ? pass(sharp, input, null, to, ALL, sw, sh) : pass(copy, input, null, to, ALL, soft / sw, soft / sh);
+      }
       if (blurred) {
         chain.forEach((c, i) => pass(copy, i ? chain[i - 1] : input, c, ALL, i ? ALL : [(1 - cw) / 2, (1 - ch) / 2, cw, ch]));
         pass(gauss, last, spare, ALL, ALL, 1 / w, 0, sigma);
@@ -370,7 +395,7 @@ function makeGpu(W, H, sw, sh, amount) {
   };
 }
 // На первом кадре сверяем картинку и скорость. Видеокарту берём, только если она рисует так же и быстрее
-function gpuWins(gpu, sample, s, amount) {
+function gpuWins(gpu, sample, s, amount, look) {
   const W = gpu.el.width, H = gpu.el.height, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d', {alpha: false}), blur = makeBlur();
   const time = (draw, el, settle) => {
@@ -382,8 +407,8 @@ function gpuWins(gpu, sample, s, amount) {
     }
     return best;
   };
-  const load = () => { const f = sample.toVideoFrame(); try { gpu.draw(f); } finally { f.close(); } };
-  const card = time(load, gpu.el, gpu.settle), usual = time(() => compose(g, W, H, s, amount, blur), c, () => g.getImageData(0, 0, 1, 1));
+  const load = () => { const f = sample.toVideoFrame(); try { gpu.draw(f, look); } finally { f.close(); } };
+  const card = time(load, gpu.el, gpu.settle), usual = time(() => compose(g, W, H, s, amount, blur, null, look), c, () => g.getImageData(0, 0, 1, 1));
   load();
   const w = 96, h = Math.max(2, Math.round(w * H / W));
   const shot = el => { const m = document.createElement('canvas'); m.width = w; m.height = h; const q = m.getContext('2d', {alpha: false}); q.imageSmoothingQuality = 'high'; q.drawImage(el, 0, 0, w, h); return q.getImageData(0, 0, w, h).data; };
@@ -395,6 +420,31 @@ function gpuWins(gpu, sample, s, amount) {
   return diff < 6 && card < usual;
 }
 
+// Пробный файл из одного кадра: рисуем видеокартой узор, кодируем, читаем обратно и сверяем.
+// В движке Safari такой кадр может лечь в файл вверх ногами, хотя на экране он правильный
+async function gpuTrue(M, gpu, sw, sh, amount, crop, codec, quality) {
+  const W = gpu.el.width, H = gpu.el.height, n = 64, look = crop ? MIDDLE : null;
+  const card = document.createElement('canvas'); card.width = card.height = n;
+  const cg = card.getContext('2d', {alpha: false}), px = cg.createImageData(n, n);
+  for (let i = 0; i < n * n; i++) px.data.set([40 + 170 * (i % n) / n, 40 + 170 * Math.floor(i / n) / n, 128, 255], i * 4);
+  cg.putImageData(px, 0, 0);
+  const want = document.createElement('canvas'); want.width = W; want.height = H;
+  compose(want.getContext('2d', {alpha: false}), W, H, fromImage(card, sw, sh), amount, makeBlur(), null, look);
+  const output = new M.Output({format: new M.Mp4OutputFormat(), target: new M.BufferTarget()}), source = new M.CanvasSource(gpu.el, {codec, quality});
+  output.addVideoTrack(source); await output.start();
+  gpu.draw(card, look); await source.add(0, .04); await output.finalize();
+  const input = new M.Input({source: new M.BufferSource(output.target.buffer), formats: M.ALL_FORMATS});
+  try {
+    const got = await new M.CanvasSink(await input.getPrimaryVideoTrack()).getCanvas(0);
+    const shot = (el, fx, fy) => { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d', {alpha: false}); g.imageSmoothingQuality = 'high'; g.translate(fx ? 24 : 0, fy ? 24 : 0); g.scale(fx ? -1 : 1, fy ? -1 : 1); g.drawImage(el, 0, 0, 24, 24); return g.getImageData(0, 0, 24, 24).data; };
+    const real = shot(got.canvas), far = (fx, fy) => shot(want, fx, fy).reduce((q, v, i) => q + Math.abs(v - real[i]), 0) / (24 * 24 * 3);
+    const same = far(0, 0), turned = Math.min(far(1, 0), far(0, 1), far(1, 1));
+    console.info(`пробный кадр: отличие ${same.toFixed(1)}, от перевёрнутого ${turned.toFixed(1)}`);
+    return same < 10 && same < turned / 2;
+  } finally { input.dispose(); }
+}
+
+const outRatio = () => RATIOS.find(x => x.id === state.ratio).r || src.w / src.h;
 // Размер готового файла: до 1080×1920, стороны чётные
 function outSize() {
   const r = RATIOS.find(x => x.id === state.ratio).r, small = Math.min(src.w, src.h);
@@ -432,16 +482,18 @@ function demoScene() {
 const view = $('view'), viewCtx = view.getContext('2d', {alpha: false}), viewBlur = makeBlur(), thumbBlur = makeBlur();
 
 // geo — размеры рамки (fw, fh) и видео в ней (vw, vh) на экране
-let geo = null, morphing = 0;
+let geo = null, morphing = 0, lastLook = MIDDLE;
 function draw() {
   if (!src || !geo) return;
   const part = morphing ? {w: geo.vw / geo.fw, h: geo.vh / geo.fh} : null;
-  try { compose(viewCtx, view.width, view.height, src, BLURS[state.blur], viewBlur, part); } catch (e) { console.warn(e); }
+  if (state.fit === 'crop') lastLook = lookAt(moment());
+  const look = state.fit === 'crop' || part ? lastLook : null;
+  try { compose(viewCtx, view.width, view.height, src, BLURS[state.blur], viewBlur, part, look); } catch (e) { console.warn(e); }
 }
 function target() {
   const box = $('stage').getBoundingClientRect(), o = outSize();
   if (box.width < 2 || box.height < 2) return null;
-  const k = Math.min(box.width / o.w, box.height / o.h), fw = o.w * k, fh = o.h * k, v = Math.min(fw / src.w, fh / src.h);
+  const k = Math.min(box.width / o.w, box.height / o.h), fw = o.w * k, fh = o.h * k, v = (state.fit === 'crop' ? Math.max : Math.min)(fw / src.w, fh / src.h);
   return {fw, fh, vw: src.w * v, vh: src.h * v, max: o.w / fw};
 }
 function place(g) {
@@ -474,11 +526,11 @@ function morph() {
   morphing = requestAnimationFrame(tick);
   layout();
 }
-function setRatio(id) {
+function setRatio(id, fit = state.fit) {
   $('toast').hidden = true;
   const x = RATIOS.find(r => r.id === id);
-  if (state.ratio !== id) { state.ratio = id; marks(); morph(); }
-  if (file && x.r && Math.abs(x.r / (src.w / src.h) - 1) < .01) toast(`Видео уже в формате ${x.label}, поля не нужны`);
+  if (state.ratio !== id || state.fit !== fit) { state.ratio = id; state.fit = fit; marks(); morph(); }
+  if (file && x.r && Math.abs(x.r / (src.w / src.h) - 1) < .01) toast(`Видео уже в формате ${x.label}, ${fit === 'crop' ? 'обрезать нечего' : 'поля не нужны'}`);
 }
 function thumbs() {
   if (panel !== 'panelBlur') return;
@@ -497,11 +549,13 @@ function clock() {
   $('time').textContent = `${stamp(clip.currentTime)} / ${stamp(d)}`;
 }
 const onFrame = (v, f) => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(f) : requestAnimationFrame(f);
-let looping = false;
+// время кадра, который сейчас на экране: на склейке камера должна прыгнуть вместе с картинкой
+let looping = false, shownAt = 0;
+const moment = () => clip !== tag ? clip.shown : looping && !clip.paused ? shownAt : clip.currentTime;
 function loop() {
   if (looping) return;
-  looping = true;
-  const tick = () => { draw(); clock(); if (clip.paused || clip.ended) looping = false; else onFrame(clip, tick); };
+  looping = true; shownAt = clip.currentTime;
+  const tick = (now, meta) => { shownAt = meta && meta.mediaTime >= 0 ? meta.mediaTime : clip.currentTime; draw(); clock(); if (clip.paused || clip.ended) looping = false; else onFrame(clip, tick); };
   onFrame(clip, tick);
 }
 function playState() {
@@ -516,7 +570,7 @@ const toggle = () => { if (!file) return; if (clip.paused || clip.ended) clip.pl
 // Нужен там, где странице запрещено открывать видео обычным плеером (окно предпросмотра файлов)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 class FileClip extends EventTarget {
-  paused = true; ended = false; at = 0; run = 0; want = null; nodes = new Set();
+  paused = true; ended = false; at = 0; shown = 0; run = 0; want = null; nodes = new Set();
   static async open(f) {
     const M = window.Mediabunny, c = new FileClip();
     if (!M || !window.VideoDecoder) throw new Error('no webcodecs');
@@ -531,7 +585,7 @@ class FileClip extends EventTarget {
     if (a && await a.canDecode()) c.sound = new M.AudioBufferSink(a);
     const shot = await c.sink.getCanvas(c.first);
     if (!shot) throw new Error('no frames');
-    c.frame = shot.canvas;
+    c.frame = shot.canvas; c.shown = shot.timestamp;
     return c;
   }
   tell(type) { this.dispatchEvent(new Event(type)); }
@@ -547,7 +601,7 @@ class FileClip extends EventTarget {
     this.seeking = true;
     while (this.want !== null) {
       const t = Math.max(this.first, this.want); this.want = null;
-      try { const f = await this.sink.getCanvas(t); if (f) this.frame = f.canvas; } catch (e) { console.warn(e); }
+      try { const f = await this.sink.getCanvas(t); if (f) { this.frame = f.canvas; this.shown = f.timestamp; } } catch (e) { console.warn(e); }
       this.tell('seeked');
     }
     this.seeking = false;
@@ -578,7 +632,7 @@ class FileClip extends EventTarget {
         const wait = f.timestamp - this.currentTime;
         if (wait > .002) await sleep(wait * 1000);
         if (run !== this.run) return;
-        this.frame = f.canvas;
+        this.frame = f.canvas; this.shown = f.timestamp;
       }
     } catch (e) { console.warn(e); }
     if (run === this.run) await sleep(Math.max(0, this.duration - this.currentTime) * 1000);
@@ -597,6 +651,175 @@ class FileClip extends EventTarget {
       }
     } catch (e) { console.warn(e); }
   }
+}
+
+/* ---------- Умное соотношение: кадр обрезается под формат и сам следует за лицами ---------- */
+
+const loadFaces = () => window.Faces ? Faces.load() : new Promise((ok, no) => {
+  const el = document.createElement('script');
+  el.src = 'faces.js'; el.onload = ok; el.onerror = () => { el.remove(); no(new Error('faces.js')); };
+  document.head.append(el);
+}).then(() => Faces.load());
+
+// Разбор видео делается один раз: сцены, лица в них и где есть движение. Формат и скорость камеры на него не влияют
+let scan = null;
+function stopScan() { if (scan) scan.stop = true; scan = null; }
+function startScan() {
+  if (scan) return;
+  const me = scan = {stop: false, done: false, failed: false, p: 0, first: 0, shots: [], version: 0, path: null};
+  me.ready = findFaces(me, file).catch(e => { console.warn(e); me.failed = true; }).then(() => {
+    me.done = true; me.version++;
+    if (me === scan) { draw(); scanLabel(); }
+  });
+  scanLabel();
+}
+async function scanned(tell) {
+  startScan();
+  const me = scan;
+  while (me && !me.done && !me.stop) { tell(me.p); await Promise.race([me.ready, sleep(200)]); if (job && job.cancelled) return; }
+}
+function scanLabel() {
+  if (scan && scan.done) lookAt(0);
+  $('scanText').textContent = !scan ? 'Кадр следует за лицами'
+    : !scan.done ? `Ищу лица ${Math.min(99, Math.floor(scan.p * 100))}%`
+    : scan.failed ? 'Не вышло найти лица, кадр по центру'
+    : scan.shots.some(s => s.tracks && s.tracks.some(k => k.score > .57)) ? 'Кадр следует за лицами'
+    : 'Явных лиц не видно, кадр держится на главном';
+}
+
+async function findFaces(me, f) {
+  const M = window.Mediabunny;
+  if (!M || !window.VideoDecoder) throw new Error('no webcodecs');
+  const find = await loadFaces();
+  const input = new M.Input({source: new M.BlobSource(f), formats: M.ALL_FORMATS});
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track || !(await track.canDecode())) throw new Error('cannot decode');
+    const duration = await input.computeDuration(), w = await track.getDisplayWidth(), h = await track.getDisplayHeight(), k = 256 / Math.min(w, h);
+    const pad = (cw, ch) => { const c = document.createElement('canvas'); c.width = Math.round(cw); c.height = Math.round(ch); const g = c.getContext('2d', {alpha: false, willReadFrequently: true}); g.imageSmoothingQuality = 'high'; return {g, w: c.width, h: c.height}; };
+    const big = pad(w * k, h * k), small = pad(w > h ? 48 : 27, w > h ? 27 : 48), n = small.w * small.h;
+    let shot = null, before = null, calm = 4, next = 0, told = 0, breath = performance.now();
+    for await (const sample of new M.VideoSampleSink(track).samples()) {
+      try {
+        if (me.stop) return;
+        const t = Math.max(0, sample.timestamp);
+        sample.draw(small.g, 0, 0, small.w, small.h);
+        const px = small.g.getImageData(0, 0, small.w, small.h).data;
+        // насколько кадр отличается от прошлого: резкий скачок — это склейка
+        let diff = 0, mx = 0, my = 0, ms = 0;
+        if (before) for (let i = 0, p = 0; i < n; i++, p += 4) {
+          const d = (Math.abs(px[p] - before[p]) + Math.abs(px[p + 1] - before[p + 1]) + Math.abs(px[p + 2] - before[p + 2])) / 3;
+          diff += d;
+          if (d > 10) { mx += d * (i % small.w + .5); my += d * (Math.floor(i / small.w) + .5); ms += d; }
+        }
+        diff /= n;
+        const cut = !before || (diff > 18 && diff > calm * 3);
+        if (!before) me.first = t;
+        before = px;
+        if (cut) { shot = {from: t, to: t, looks: [], mx: 0, my: 0, ms: 0}; me.shots.push(shot); next = 0; }
+        else { calm = calm * .8 + Math.max(2, diff) * .2; shot.mx += mx / small.w; shot.my += my / small.h; shot.ms += ms; }
+        shot.to = t + (sample.duration || 0);
+        if (t >= next) {
+          next = t + .19;
+          sample.draw(big.g, 0, 0, big.w, big.h);
+          shot.looks.push({t, faces: find(big.g.getImageData(0, 0, big.w, big.h).data, big.w, big.h)});
+        }
+        me.p = duration ? t / duration : 0;
+      } finally { sample.close(); }
+      const now = performance.now();
+      if (now - breath > 24) { await sleep(0); breath = performance.now(); }
+      if (now - told > 700) { told = now; me.version++; if (me === scan) { scanLabel(); if (clip.paused) draw(); } }
+    }
+  } finally { input.dispose(); }
+}
+
+// Собирает лица сцены в дорожки: одна дорожка — одно лицо. Случайные вспышки отбрасываются
+function tracksOf(shot, aspect) {
+  const all = [];
+  for (const {t, faces} of shot.looks) {
+    const free = all.filter(k => t - k.end < 1.3);
+    for (const f of faces) {
+      const gap = k => { const l = k.list[k.list.length - 1]; return Math.hypot((l.x - f.x) * aspect, l.y - f.y) / Math.max(l.h, f.h); };
+      const best = free.filter(k => k.end < t && gap(k) < 1).sort((a, b) => gap(a) - gap(b))[0];
+      if (best) { best.list.push({t, ...f}); best.end = t; } else all.push({end: t, list: [{t, ...f}]});
+    }
+  }
+  const mean = (k, q) => k.list.reduce((s, f) => s + f[q], 0) / k.list.length;
+  for (const k of all) { k.score = mean(k, 'score'); k.top = Math.max(...k.list.map(f => f.score)); k.size = mean(k, 'h'); k.share = k.list.length / shot.looks.length; k.weight = k.size * k.score ** 2 * (.4 + .6 * k.share); }
+  const sure = all.some(k => k.score > .7 && k.share > .3), few = Math.min(3, shot.looks.length);
+  return all.filter(k => k.list.length >= few && k.share > .12 && (k.top >= .5 || k.score >= .42) && !(sure && k.score < .5));
+}
+// Где лицо дорожки в момент t; null, если его в кадре нет
+function faceAt(track, t) {
+  const l = track.list, i = l.findIndex(f => f.t >= t - 1e-6);
+  if (i < 0) return t - l[l.length - 1].t < .3 ? l[l.length - 1] : null;
+  if (!i) return l[0].t - t < .3 ? l[0] : null;
+  const a = l[i - 1], b = l[i], p = (t - a.t) / (b.t - a.t), m = q => a[q] + (b[q] - a[q]) * p;
+  return {x: m('x'), y: m('y'), w: m('w'), h: m('h')};
+}
+
+// Путь камеры внутри сцены: точки через 1/30 секунды
+function route(shot, aspect, cw, ch, {smooth, rest}) {
+  const clamp = (v, half) => Math.min(1 - half, Math.max(half, v)), at = (x, y) => ({x: clamp(x, cw / 2), y: clamp(y, ch / 2)});
+  const tracks = shot.tracks = tracksOf(shot, aspect);
+  if (!tracks.length) {
+    // лиц нет: держимся места, где больше движения
+    const c = shot.ms > 400 ? at(shot.mx / shot.ms, shot.my / shot.ms) : at(.5, .5);
+    return {from: shot.from, xs: [c.x], ys: [c.y]};
+  }
+  // 1. куда смотреть в каждый проверенный момент
+  let main = null;
+  const goals = [];
+  for (const {t} of shot.looks) {
+    const here = tracks.map(k => ({k, f: faceAt(k, t)})).filter(o => o.f).sort((a, b) => b.k.weight - a.k.weight);
+    if (!here.length) { goals.push(null); continue; }
+    const kept = here.find(o => o.k === main);
+    if (!kept || here[0].k.weight > main.weight * 1.6) main = here[0].k;
+    const lead = here.find(o => o.k === main), group = [lead];
+    const span = list => { const e = (q, s, m) => Math[m](...list.map(o => o.f[q] + s * o.f[q === 'x' ? 'w' : 'h'] * .62)); return {l: e('x', -1, 'min'), r: e('x', 1, 'max'), t: e('y', -1, 'min'), b: e('y', 1, 'max')}; };
+    // если рядом есть ещё лица и все помещаются в кадр, показываем всех
+    for (const o of here) if (o !== lead && o.k.weight > main.weight * .3) { const z = span([...group, o]); if (z.r - z.l <= cw && z.b - z.t <= ch) group.push(o); }
+    const z = span(group);
+    goals.push(at((z.l + z.r) / 2, (z.t + z.b) / 2 + ch * .07)); // лицо чуть выше середины
+  }
+  let known = goals.find(Boolean);
+  for (let i = 0; i < goals.length; i++) known = goals[i] = goals[i] || known;
+  // 2. одиночные выбросы убираем, камера стоит, пока лицо не отойдёт заметно
+  const mid = (i, q) => [goals[Math.max(0, i - 1)][q], goals[i][q], goals[Math.min(goals.length - 1, i + 1)][q]].sort((a, b) => a - b)[1];
+  const start = goals.slice(0, 5), median = q => start.map(g => g[q]).sort((a, b) => a - b)[start.length >> 1];
+  let cx = median('x'), cy = median('y');
+  const stops = goals.map((g, i) => {
+    const x = mid(i, 'x'), y = mid(i, 'y');
+    if (Math.abs(x - cx) > rest * cw || Math.abs(y - cy) > rest * ch) { cx = x; cy = y; }
+    return {x: cx, y: cy};
+  });
+  // 3. сглаживаем переезды
+  const step = 1 / 30, n = Math.max(1, Math.ceil((shot.to - shot.from) / step) + 1), reach = Math.ceil(smooth * 2.5 / step), raw = [], kernel = [];
+  for (let i = 0, j = 0; i < n; i++) { while (j + 1 < stops.length && shot.looks[j + 1].t <= shot.from + i * step) j++; raw.push(stops[j]); }
+  for (let i = -reach; i <= reach; i++) kernel.push(Math.exp(-.5 * (i * step / smooth) ** 2));
+  const total = kernel.reduce((a, b) => a + b, 0), xs = new Float32Array(n), ys = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let x = 0, y = 0;
+    for (let j = 0; j < kernel.length; j++) { const p = raw[Math.min(n - 1, Math.max(0, i + j - reach))]; x += p.x * kernel[j]; y += p.y * kernel[j]; }
+    xs[i] = x / total; ys[i] = y / total;
+  }
+  return {from: shot.from, xs, ys};
+}
+
+// Точка, вокруг которой обрезать кадр в момент t
+function lookAt(t) {
+  if (!file) return {x: .34, y: .5}; // пример на стартовом экране: парусник
+  if (!scan || !scan.shots.length) return MIDDLE;
+  const key = [state.ratio, state.speed, scan.version].join();
+  if (!scan.path || scan.key !== key) {
+    const aspect = src.w / src.h, r = outRatio();
+    scan.key = key;
+    scan.path = scan.shots.map(s => route(s, aspect, Math.min(1, r / aspect), Math.min(1, aspect / r), SPEEDS[state.speed]));
+  }
+  let lo = 0, hi = scan.path.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (scan.path[m].from <= t + .004) lo = m; else hi = m - 1; }
+  const {from, xs, ys} = scan.path[lo], p = Math.min(xs.length - 1, Math.max(0, (t - from) * 30)), i = Math.floor(p), j = Math.min(xs.length - 1, i + 1), f = p - i;
+  return {x: xs[i] + (xs[j] - xs[i]) * f, y: ys[i] + (ys[j] - ys[i]) * f};
 }
 
 /* ---------- Загрузка файла ---------- */
@@ -654,7 +877,8 @@ async function open(f) {
   // новое видео видно как есть, поля появятся по кнопке
   $('toast').hidden = true;
   cancelAnimationFrame(morphing); morphing = 0;
-  state.ratio = 'original'; smart = false; marks();
+  state.ratio = 'original'; state.fit = 'whole'; auto = false; marks();
+  stopScan(); lastLook = MIDDLE;
   if (panel) show(null);
   $('name').hidden = $('empty').hidden = true;
   $('replace').hidden = $('size').hidden = $('export').hidden = $('transport').hidden = false;
@@ -678,8 +902,8 @@ function canShare() {
 }
 if (IOS && !inClaude && !canShare()) $('hint').textContent = NO_SAVE; // предупреждаем до рендера, а не после
 
-function progress(p) {
-  const n = Math.min(99, Math.floor(p * 100)), text = `Рендер ${n}%`;
+function progress(p, what = 'Рендер') {
+  const n = Math.min(99, Math.floor(p * 100)), text = `${what} ${n}%`;
   if ($('jobTitle').textContent === text) return;
   $('jobTitle').textContent = text;
   $('meter').firstElementChild.style.width = n + '%';
@@ -729,20 +953,28 @@ async function renderFast(task) {
   const asIs = Math.abs(w - src.w) < 2 && Math.abs(h - src.h) < 2 && ['avc', 'hevc'].includes(await track.getCodec());
   // HDR оставляем обычной отрисовке: браузер сам приводит его цвета к обычным
   const plain = asIs || await track.hasHighDynamicRange();
-  let gpu, g, blur;
+  let gpu = null, g = null, blur, shift = null;
+  if (!plain) try {
+    const sw = await track.getDisplayWidth(), sh = await track.getDisplayHeight();
+    gpu = task.gpu = makeGpu(w, h, sw, sh, task.amount, task.crop);
+    if (gpu && !(await gpuTrue(M, gpu, sw, sh, task.amount, task.crop, codec, quality))) { gpu.free(); gpu = task.gpu = null; }
+  } catch (e) { console.warn(e); if (gpu) gpu.free(); gpu = task.gpu = null; }
+  let judged = false;
   const process = sample => {
+    if (shift === null) shift = (scan ? scan.first : 0) - sample.timestamp; // время кадра в исходном файле
+    const look = task.crop ? lookAt(sample.timestamp + shift) : null;
     const s = {w: sample.displayWidth, h: sample.displayHeight, paint: (c, x, y, dw, dh) => sample.draw(c, x, y, dw, dh)};
-    if (gpu === undefined) {
-      try { gpu = task.gpu = plain ? null : makeGpu(w, h, s.w, s.h, task.amount); } catch (e) { console.warn(e); gpu = null; }
+    if (!judged) {
+      judged = true;
       if (gpu) {
         let good = false;
-        try { good = gpuWins(gpu, sample, s, task.amount); } catch (e) { console.warn(e); }
+        try { good = gpuWins(gpu, sample, s, task.amount, look); } catch (e) { console.warn(e); }
         if (!good) { gpu.free(); gpu = task.gpu = null; }
       }
       if (gpu) out = gpu.el; else { g = out.getContext('2d', {alpha: false}); blur = makeBlur(); }
     }
-    if (gpu) { const f = sample.toVideoFrame(); try { gpu.draw(f); } finally { f.close(); } }
-    else compose(g, w, h, s, task.amount, blur);
+    if (gpu) { const f = sample.toVideoFrame(); try { gpu.draw(f, look); } finally { f.close(); } }
+    else compose(g, w, h, s, task.amount, blur, null, look);
     const done = new M.VideoSample(out, {timestamp: sample.timestamp, duration: sample.duration});
     showLive();
     return done;
@@ -782,20 +1014,22 @@ function renderLive(task) {
     };
     task.stop = () => finish(new Error('cancelled'));
     const s = () => fromImage(v, v.videoWidth, v.videoHeight);
-    const tick = () => {
+    const paint = t => compose(g, w, h, s(), task.amount, blur, null, task.crop ? lookAt(t) : null);
+    const tick = (now, meta) => {
       if (rec.state === 'inactive') return;
-      compose(g, w, h, s(), task.amount, blur); showLive(); progress(v.currentTime / v.duration);
+      paint(meta && meta.mediaTime >= 0 ? meta.mediaTime : v.currentTime); showLive(); progress(v.currentTime / v.duration);
       if (!v.ended) onFrame(v, tick);
     };
     v.onended = () => finish(); v.onerror = () => finish(v.error);
-    v.play().then(() => { compose(g, w, h, s(), task.amount, blur); rec.start(1000); onFrame(v, tick); }, finish);
+    v.play().then(() => { paint(v.currentTime); rec.start(1000); onFrame(v, tick); }, finish);
   });
 }
 
 async function run(mode) {
   clip.pause();
+  if (state.fit !== 'crop' && scan && !scan.done) stopScan(); // разбор не нужен, не мешаем рендеру
   const o = outSize();
-  const task = job = {w: o.w, h: o.h, amount: BLURS[state.blur], cancelled: false, stop: null, start: performance.now()};
+  const task = job = {w: o.w, h: o.h, crop: state.fit === 'crop', amount: BLURS[state.blur], cancelled: false, stop: null, start: performance.now()};
   out = document.createElement('canvas'); out.width = o.w; out.height = o.h;
   const k = Math.min(1, 960 / Math.max(o.w, o.h));
   live.width = Math.round(o.w * k); live.height = Math.round(o.h * k);
@@ -808,6 +1042,11 @@ async function run(mode) {
   let lock = null, blob = null;
   try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => job === task ? lock = l : l.release(), () => {}); } catch {}
   try {
+    if (task.crop) {
+      await scanned(p => { if (!task.cancelled) progress(p, 'Ищу лица'); });
+      if (task.cancelled) return;
+      progress(0);
+    }
     blob = await (mode === 'live' ? renderLive(task) : renderFast(task));
   } catch (e) {
     if (task.cancelled) return;
@@ -876,27 +1115,41 @@ let toastTimer;
 function toast(t, ms = 5000) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, ms); }
 
 $('ratioRow').innerHTML = RATIOS.map(x => `<button class="opt" data-ratio="${x.id}"><i style="width:${x.w}px;height:${x.h}px">${x.icon}</i>${x.label}</button>`).join('');
+$('smartRow').innerHTML = RATIOS.filter(x => x.r).map(x => `<button class="opt" data-ratio="${x.id}"><i style="width:${x.w}px;height:${x.h}px">${x.icon}</i>${x.label}</button>`).join('');
+$('speedRow').insertAdjacentHTML('beforeend', SPEEDS.map((x, i) => `<button data-speed="${i}">${x.label}</button>`).join(''));
 $('blurRow').innerHTML = BLURS.map((b, i) => `<button class="opt" data-blur="${i}" aria-label="${BLUR_NAMES[i]}"><i style="width:62px;height:62px">${i ? `<canvas width="186" height="186" data-level="${i}"></canvas>` : icon.off}</i></button>`).join('');
 document.querySelectorAll('.ok').forEach(b => { b.innerHTML = icon.ok; b.onclick = () => show(null); });
 
 function marks() {
   document.querySelectorAll('[data-ratio]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ratio === state.ratio));
+  document.querySelectorAll('[data-speed]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.speed === state.speed));
   document.querySelectorAll('[data-blur]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.blur === state.blur));
 }
 function show(id) {
   const was = panel; panel = id;
   $('tools').hidden = !!id;
-  for (const p of ['panelRatio', 'panelBlur']) $(p).hidden = p !== id;
-  if (id === 'panelRatio' && file && !smart) { smart = true; setRatio(SMART); }
+  for (const p of ['panelRatio', 'panelSmart', 'panelBlur']) $(p).hidden = p !== id;
+  // каждая кнопка сразу включает свой способ: целиком с полями или обрезка по лицам
+  if (id === 'panelRatio' && file && !auto) { auto = true; setRatio(SMART, 'whole'); }
+  else if (id === 'panelRatio') setRatio(state.ratio, 'whole');
+  if (id === 'panelSmart') {
+    const own = file && Math.abs(outRatio() / (src.w / src.h) - 1) < .01; // формат ещё не меняли
+    auto = true;
+    setRatio(own ? (src.w > src.h * .8 ? SMART : '16:9') : state.ratio, 'crop');
+    if (file) startScan();
+  }
   layout(); thumbs();
   if (id) {
     const on = $(id).querySelector('[aria-pressed=true]'), row = on.parentElement;
     row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
-  } else if (was) $(was === 'panelRatio' ? 'toolRatio' : 'toolBlur').focus({preventScroll: true});
+  } else if (was) $(was.replace('panel', 'tool')).focus({preventScroll: true});
 }
 $('toolRatio').onclick = () => show('panelRatio');
-$('toolBlur').onclick = () => show('panelBlur');
+$('toolSmart').onclick = () => show('panelSmart');
+$('toolBlur').onclick = () => state.fit === 'crop' ? toast('В умном кадре полей нет, размывать нечего. Размытие работает вместе с кнопкой «Соотношение сторон».') : show('panelBlur');
 $('ratioRow').onclick = e => { const b = e.target.closest('[data-ratio]'); if (b) setRatio(b.dataset.ratio); };
+$('smartRow').onclick = $('ratioRow').onclick;
+$('speedRow').onclick = e => { const b = e.target.closest('[data-speed]'); if (b) { state.speed = +b.dataset.speed; marks(); remember(); draw(); } };
 $('blurRow').onclick = e => { const b = e.target.closest('[data-blur]'); if (b) { state.blur = +b.dataset.blur; marks(); remember(); draw(); } };
 
 $('pick').onclick = $('replace').onclick = () => $('file').click();
